@@ -240,7 +240,7 @@ export const EDUCATION = [
   {
     degree: "Bachelor’s Degree",
     institution: "Babu Jagjeevan Ram Government Degree College",
-    score: "CGPA: 7.0"
+    score: "CGPA: 6.88"
   },
   {
     degree: "Intermediate Education",
