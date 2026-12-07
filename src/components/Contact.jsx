@@ -1,6 +1,22 @@
 import { useState } from "react";
 import { PROFILE } from "../data/portfolioData";
 
+function buildEmailUrls({ name, email, subject, message }) {
+  const cleanSubject = subject || "Portfolio Inquiry";
+  const bodyText = `Hi Venu,\n\n${message}\n\nBest regards,\n${name}${email ? `\n(${email})` : ""}`;
+
+  const mailtoUrl =
+    `mailto:${PROFILE.email}?subject=${encodeURIComponent(cleanSubject)}` +
+    `&body=${encodeURIComponent(bodyText)}`;
+
+  const gmailUrl =
+    `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(PROFILE.email)}` +
+    `&su=${encodeURIComponent(cleanSubject)}` +
+    `&body=${encodeURIComponent(bodyText)}`;
+
+  return { mailtoUrl, gmailUrl };
+}
+
 export default function Contact({ onNotify }) {
   const [form, setForm] = useState({
     name: "",
@@ -8,6 +24,8 @@ export default function Contact({ onNotify }) {
     subject: "",
     message: ""
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [status, setStatus] = useState(null);
 
   const handleCopy = async (value, label) => {
     try {
@@ -21,9 +39,10 @@ export default function Contact({ onNotify }) {
   const handleChange = (event) => {
     const { name, value } = event.target;
     setForm((prev) => ({ ...prev, [name]: value }));
+    if (status?.type === "error") setStatus(null);
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const name = form.name.trim();
     const email = form.email.trim();
@@ -31,24 +50,66 @@ export default function Contact({ onNotify }) {
     const message = form.message.trim();
 
     if (!name || !email || !subject || !message) {
-      onNotify("Please fill in all fields before sending.");
+      const msg = "Please fill in all fields before sending.";
+      setStatus({ type: "error", message: msg });
+      onNotify(msg);
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      onNotify("Please enter a valid email address.");
+      const msg = "Please enter a valid email address.";
+      setStatus({ type: "error", message: msg });
+      onNotify(msg);
       return;
     }
 
-    const bodyText = `Hi Venu,\n\n${message}\n\nBest regards,\n${name}\n(${email})`;
-    const mailtoHref =
-      `mailto:${PROFILE.email}?subject=${encodeURIComponent(subject)}` +
-      `&body=${encodeURIComponent(bodyText)}`;
+    setIsSubmitting(true);
+    setStatus(null);
 
-    window.location.href = mailtoHref;
-    onNotify("Opening your email client with the composed message.");
-    setForm({ name: "", email: "", subject: "", message: "" });
+    try {
+      const response = await fetch(`https://formsubmit.co/ajax/${PROFILE.email}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          _replyto: email,
+          _subject: `[Portfolio] ${subject}`,
+          message,
+          _template: "table"
+        })
+      });
+
+      const data = await response.json().catch(() => ({}));
+      const succeeded = response.ok && (data.success === true || data.success === "true");
+
+      if (!succeeded) {
+        throw new Error(data.message || "Email service returned an unconfirmed response.");
+      }
+
+      setStatus({
+        type: "success",
+        message: `Email sent successfully to ${PROFILE.email}! Thank you for reaching out, ${name}.`
+      });
+      onNotify("Email sent successfully!");
+      setForm({ name: "", email: "", subject: "", message: "" });
+    } catch {
+      setStatus({
+        type: "fallback",
+        message:
+          "Direct delivery could not complete right now. Click below to send this exact message directly via Gmail or your email app:",
+        urls: buildEmailUrls({ name, email, subject, message })
+      });
+      onNotify("Use Gmail or Email App below to send directly");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  const quickGmailHref = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(PROFILE.email)}`;
 
   return (
     <section id="contact" className="section">
@@ -58,7 +119,7 @@ export default function Contact({ onNotify }) {
           <h2 className="section-title">Let’s Connect</h2>
           <p className="section-subtitle">
             Interested in discussing entry-level Software Developer or Frontend/React opportunities?
-            Reach out directly or send a message below.
+            Send an email directly through the form or reach out using the options below.
           </p>
         </div>
 
@@ -71,13 +132,23 @@ export default function Contact({ onNotify }) {
                   {PROFILE.email}
                 </a>
               </div>
-              <button
-                type="button"
-                className="btn btn-sm btn-outline"
-                onClick={() => handleCopy(PROFILE.email, "Email")}
-              >
-                Copy
-              </button>
+              <div className="contact-card-actions">
+                <a
+                  href={quickGmailHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-sm btn-outline"
+                >
+                  Gmail
+                </a>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline"
+                  onClick={() => handleCopy(PROFILE.email, "Email")}
+                >
+                  Copy
+                </button>
+              </div>
             </div>
 
             <div className="contact-card">
@@ -135,6 +206,7 @@ export default function Contact({ onNotify }) {
                 value={form.name}
                 onChange={handleChange}
                 placeholder="e.g., Hiring Manager"
+                disabled={isSubmitting}
                 required
               />
             </div>
@@ -147,6 +219,7 @@ export default function Contact({ onNotify }) {
                 value={form.email}
                 onChange={handleChange}
                 placeholder="you@company.com"
+                disabled={isSubmitting}
                 required
               />
             </div>
@@ -159,6 +232,7 @@ export default function Contact({ onNotify }) {
                 value={form.subject}
                 onChange={handleChange}
                 placeholder="Software Developer Opportunity"
+                disabled={isSubmitting}
                 required
               />
             </div>
@@ -171,15 +245,42 @@ export default function Contact({ onNotify }) {
                 value={form.message}
                 onChange={handleChange}
                 placeholder="Tell me about the role or project..."
+                disabled={isSubmitting}
                 required
               />
             </div>
-            <button type="submit" className="btn btn-primary btn-block">
-              Compose Email Message
+
+            {status && (
+              <div className={`form-status form-status-${status.type}`} role="status">
+                <p>{status.message}</p>
+                {status.urls && (
+                  <div className="form-fallback-actions">
+                    <a
+                      href={status.urls.gmailUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-sm btn-primary"
+                    >
+                      Send via Gmail
+                    </a>
+                    <a href={status.urls.mailtoUrl} className="btn btn-sm btn-secondary">
+                      Open Email App
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="btn btn-primary btn-block"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "Sending Email..." : "Send Email"}
             </button>
             <p className="form-note">
-              Opens your default email client pre-addressed to{" "}
-              <span className="mono">{PROFILE.email}</span>.
+              Delivers directly to <span className="mono">{PROFILE.email}</span> (with Gmail &amp;
+              email app fallback).
             </p>
           </form>
         </div>

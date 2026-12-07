@@ -1347,6 +1347,13 @@ textarea {
   border-radius: var(--radius-md);
 }
 
+.contact-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
 .contact-value {
   font-weight: 600;
   font-size: 0.98rem;
@@ -1393,6 +1400,43 @@ textarea {
 .form-group textarea:focus {
   outline: none;
   border-color: var(--accent-cyan);
+}
+
+.form-status {
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  border: 1px solid var(--border-subtle);
+}
+
+.form-status p {
+  margin: 0;
+}
+
+.form-status-success {
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: var(--accent-emerald);
+}
+
+.form-status-error {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #f87171;
+}
+
+.form-status-fallback {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: var(--text-primary);
+}
+
+.form-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.75rem;
 }
 
 .form-note {
